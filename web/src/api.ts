@@ -51,6 +51,16 @@ export interface Stats {
   by_status: { status: Status; count: number }[]
 }
 
+export interface Answer {
+  answerable: boolean
+  summary: string
+  points: { text: string; reviews: string[] }[]
+  steps: { tool: string; input: Record<string, unknown> }[]
+  unverified: { reviews: string[]; numbers: string[] }
+  seconds: number
+  cited: Record<string, Review>
+}
+
 export interface Change {
   field: Field
   before: string | null
@@ -71,8 +81,8 @@ export async function request<T>(path: string, init?: RequestInit): Promise<T> {
   return res.json()
 }
 
-export const send = (method: 'POST' | 'DELETE', path: string, body?: object) =>
-  request(path, { method, headers: { 'Content-Type': 'application/json' }, body: body && JSON.stringify(body) })
+export const send = <T = unknown>(method: 'POST' | 'DELETE', path: string, body?: object) =>
+  request<T>(path, { method, headers: { 'Content-Type': 'application/json' }, body: body && JSON.stringify(body) })
 
 /** 주소의 데이터를 불러온다. 주소가 바뀌면 이전 요청은 버리고, 새 값이 올 때까지 이전 값을 보여 준다. */
 export function useFetch<T>(path: string) {

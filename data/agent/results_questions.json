@@ -1,0 +1,784 @@
+[
+ {
+  "type": "건수",
+  "question": "수산 리뷰는 불만 비율이 얼마나 돼?",
+  "include": [
+   "70"
+  ],
+  "wrong": [],
+  "answer": {
+   "answerable": true,
+   "summary": "수산 리뷰의 불만 비율은 70%입니다. 식품 리뷰 44건 중 31건에 불만이 있었습니다.",
+   "points": [
+    {
+     "text": "수산은 과일(92%)과 채소(78%)에 이어 불만 비율이 세 번째로 높습니다.",
+     "reviews": []
+    },
+    {
+     "text": "가공·간편식은 58%, 육류는 41%로 수산보다 낮습니다.",
+     "reviews": []
+    }
+   ],
+   "steps": [
+    {
+     "tool": "complaint_rates",
+     "input": {}
+    }
+   ],
+   "unverified": {
+    "reviews": [],
+    "numbers": []
+   },
+   "seconds": 2.8
+  }
+ },
+ {
+  "type": "건수",
+  "question": "재배송을 제안한 불만이 몇 건이야?",
+  "include": [
+   "59"
+  ],
+  "wrong": [],
+  "answer": {
+   "answerable": true,
+   "summary": "AI가 운영자에게 재배송을 제안한 불만 리뷰는 59건입니다.",
+   "points": [
+    {
+     "text": "불만이 있는 식품 리뷰 중 제안된 조치가 '재배송'인 리뷰는 59건입니다. 이는 AI가 제안한 조치이며, 고객이 원했거나 실제로 처리된 것은 아닙니다.",
+     "reviews": []
+    }
+   ],
+   "steps": [
+    {
+     "tool": "count_reviews",
+     "input": {
+      "group_by": "action",
+      "complaints_only": true,
+      "action": "재배송"
+     }
+    }
+   ],
+   "unverified": {
+    "reviews": [],
+    "numbers": []
+   },
+   "seconds": 3.1
+  }
+ },
+ {
+  "type": "건수",
+  "question": "가장 많은 불만 유형이 뭐고 몇 건이야?",
+  "include": [
+   "맛",
+   "50"
+  ],
+  "wrong": [],
+  "answer": {
+   "answerable": true,
+   "summary": "가장 많은 불만 유형은 '맛'이고 50건입니다. 불만 리뷰 전체 159건 중 31%입니다.",
+   "points": [
+    {
+     "text": "2위는 신선도 34건(21%)입니다.",
+     "reviews": []
+    },
+    {
+     "text": "3위는 기타 25건(16%)입니다.",
+     "reviews": []
+    },
+    {
+     "text": "그다음은 양·가격 19건(12%), 손질상태 13건(8%), 포장 11건(7%), 배송 7건(4%) 순입니다.",
+     "reviews": []
+    }
+   ],
+   "steps": [
+    {
+     "tool": "count_reviews",
+     "input": {
+      "group_by": "main",
+      "complaints_only": true
+     }
+    }
+   ],
+   "unverified": {
+    "reviews": [],
+    "numbers": []
+   },
+   "seconds": 3.0
+  }
+ },
+ {
+  "type": "건수",
+  "question": "불만이 제일 많이 나온 카테고리는 어디야? 건수도 알려줘",
+  "include": [
+   "가공·간편식",
+   "56"
+  ],
+  "wrong": [],
+  "answer": {
+   "answerable": true,
+   "summary": "불만 건수가 가장 많은 카테고리는 가공·간편식으로 56건입니다. 불만 비율이 가장 높은 곳은 과일(92%)입니다.",
+   "points": [
+    {
+     "text": "가공·간편식: 식품 리뷰 97건 중 불만 56건(58%)으로 건수가 가장 많습니다.",
+     "reviews": []
+    },
+    {
+     "text": "채소: 식품 리뷰 51건 중 불만 40건(78%)으로 건수가 두 번째입니다.",
+     "reviews": []
+    },
+    {
+     "text": "수산: 식품 리뷰 44건 중 불만 31건(70%)으로 세 번째입니다.",
+     "reviews": []
+    },
+    {
+     "text": "과일: 식품 리뷰 13건 중 불만 12건(92%)으로 비율은 가장 높지만 건수는 적습니다.",
+     "reviews": []
+    }
+   ],
+   "steps": [
+    {
+     "tool": "complaint_rates",
+     "input": {}
+    }
+   ],
+   "unverified": {
+    "reviews": [],
+    "numbers": []
+   },
+   "seconds": 5.4
+  }
+ },
+ {
+  "type": "건수",
+  "question": "배송 불만은 전부 몇 건이야?",
+  "include": [
+   "7"
+  ],
+  "wrong": [],
+  "answer": {
+   "answerable": true,
+   "summary": "주 불만 유형이 '배송'인 불만 리뷰는 7건입니다. 포장이나 신선도로 분류된 배송 중 파손·해동 불만은 이 수에 들어 있지 않습니다.",
+   "points": [
+    {
+     "text": "불만 식품 리뷰 159건 중 주 불만 유형이 '배송'인 리뷰는 7건입니다.",
+     "reviews": []
+    },
+    {
+     "text": "석화와 함께 주문했는데 굴만 오고 판매자와 연락이 안 됐다는 불만이 있었습니다.",
+     "reviews": [
+      "W134"
+     ]
+    },
+    {
+     "text": "배송이 너무 늦었고, 1박스를 시켰는데 2박스가 와서 2박스 값을 냈다는 불만이 있었습니다.",
+     "reviews": [
+      "W212"
+     ]
+    },
+    {
+     "text": "배송이 너무 늦어 난감했다는 불만이 있었습니다. 맛은 괜찮았다고 합니다.",
+     "reviews": [
+      "W280"
+     ]
+    }
+   ],
+   "steps": [
+    {
+     "tool": "count_reviews",
+     "input": {
+      "group_by": "main",
+      "complaints_only": true,
+      "main": "배송"
+     }
+    },
+    {
+     "tool": "search_reviews",
+     "input": {
+      "complaints_only": true,
+      "limit": 100
+     }
+    }
+   ],
+   "unverified": {
+    "reviews": [],
+    "numbers": []
+   },
+   "seconds": 9.9
+  }
+ },
+ {
+  "type": "내용",
+  "question": "냉동이나 냉장 상품이 녹아서 왔다는 고객이 있어?",
+  "must": [
+   "W105",
+   "W204"
+  ],
+  "may": [
+   "W047",
+   "W011"
+  ],
+  "wrong": [],
+  "answer": {
+   "answerable": true,
+   "summary": "네, 있습니다. 불만 리뷰 159건을 모두 읽어 보니 녹거나 해동된 채 도착했다는 고객이 3명 있었습니다.",
+   "points": [
+    {
+     "text": "냉동 호박이 다 녹아서 왔다고 했습니다. 여름인데 손바닥만 한 아이스팩 3개뿐이었고, 아이스팩도 다 녹아 있었다고 합니다.",
+     "reviews": [
+      "W105"
+     ]
+    },
+    {
+     "text": "새우가 해동 중인 상태로 낱개로 담겨 왔다고 했습니다. 며칠 안에 먹지 않으면 다시 얼려야 해서 불편하다고 합니다.",
+     "reviews": [
+      "W047"
+     ]
+    },
+    {
+     "text": "딸기가 \"다 녹아서\" 왔고, 썩거나 무른 딸기도 많았다고 했습니다. 냉동 상품인지 냉장 상품인지는 글에 나오지 않습니다.",
+     "reviews": [
+      "W204"
+     ]
+    }
+   ],
+   "steps": [
+    {
+     "tool": "search_reviews",
+     "input": {
+      "complaints_only": true,
+      "limit": 100
+     }
+    },
+    {
+     "tool": "search_reviews",
+     "input": {
+      "complaints_only": true,
+      "limit": 100,
+      "offset": 100
+     }
+    }
+   ],
+   "unverified": {
+    "reviews": [],
+    "numbers": []
+   },
+   "seconds": 13.3
+  }
+ },
+ {
+  "type": "내용",
+  "question": "곰팡이가 피었다는 리뷰 찾아줘",
+  "must": [
+   "W254"
+  ],
+  "may": [],
+  "wrong": [],
+  "answer": {
+   "answerable": true,
+   "summary": "불만 리뷰 159건을 모두 읽었습니다. 곰팡이가 피었다고 쓴 리뷰는 1건입니다.",
+   "points": [
+    {
+     "text": "사과에 곰팡이가 폈다는 리뷰입니다. 고객은 보관을 잘못한 것 같다고 썼습니다. 별점은 1점입니다.",
+     "reviews": [
+      "W254"
+     ]
+    }
+   ],
+   "steps": [
+    {
+     "tool": "search_reviews",
+     "input": {
+      "complaints_only": true,
+      "limit": 100
+     }
+    },
+    {
+     "tool": "search_reviews",
+     "input": {
+      "complaints_only": true,
+      "limit": 100,
+      "offset": 100
+     }
+    }
+   ],
+   "unverified": {
+    "reviews": [],
+    "numbers": []
+   },
+   "seconds": 5.9
+  }
+ },
+ {
+  "type": "내용",
+  "question": "너무 짜다는 불만은 어떤 상품에서 나왔어?",
+  "must": [
+   "W210",
+   "W058"
+  ],
+  "may": [
+   "W051",
+   "W124",
+   "W184",
+   "W237",
+   "W275"
+  ],
+  "wrong": [],
+  "answer": {
+   "answerable": true,
+   "summary": "데이터에 상품명은 없어서 정확한 상품은 알 수 없습니다. 다만 리뷰 본문에서 짜다고 한 음식은 오징어, 김치류, 치즈큐브, 미역, 간장새우였고, 가공·간편식에서 가장 많았습니다.",
+   "points": [
+    {
+     "text": "수산: 오징어가 소금에 절인 듯 너무 짜다는 리뷰가 있었습니다.",
+     "reviews": [
+      "W051"
+     ]
+    },
+    {
+     "text": "가공·간편식(김치): 배추김치가 너무 짜다는 리뷰와, 나박김치가 먹을 수 없을 만큼 짜다는 리뷰가 있었습니다.",
+     "reviews": [
+      "W058",
+      "W210"
+     ]
+    },
+    {
+     "text": "가공·간편식(미역·간장새우): 미역이 생각보다 짜다는 리뷰와, 간장새우가 좀 짠 편이라 반만 먹었다는 리뷰가 있었습니다.",
+     "reviews": [
+      "W237",
+      "W184"
+     ]
+    },
+    {
+     "text": "유제품·계란: 치즈큐브가 너무 짜다는 리뷰가 있었습니다.",
+     "reviews": [
+      "W124"
+     ]
+    },
+    {
+     "text": "상품 종류를 알 수 없는 식품 1건도 좀 짜다고 했습니다. 양파와 무쳐 먹었다고 합니다.",
+     "reviews": [
+      "W275"
+     ]
+    }
+   ],
+   "steps": [
+    {
+     "tool": "search_reviews",
+     "input": {
+      "complaints_only": true,
+      "keywords": [
+       "짜",
+       "짠",
+       "염분",
+       "간이 세"
+      ],
+      "limit": 100
+     }
+    }
+   ],
+   "unverified": {
+    "reviews": [],
+    "numbers": []
+   },
+   "seconds": 7.5
+  }
+ },
+ {
+  "type": "내용",
+  "question": "벌레가 나왔다는 리뷰 있어?",
+  "must": [
+   "W021"
+  ],
+  "may": [],
+  "wrong": [],
+  "answer": {
+   "answerable": true,
+   "summary": "네, 있습니다. 불만 리뷰 159건을 모두 읽어 보니 벌레가 나왔다는 리뷰는 1건이었습니다. 초파리가 붙어 있었다는 내용입니다.",
+   "points": [
+    {
+     "text": "상자를 열자마자 초파리가 붙어 있었다는 리뷰입니다. 맛이 떫다는 말도 함께 적혀 있습니다. 별점은 2점이고, 상품은 알 수 없는 식품입니다. AI는 운영자에게 '안전 확인'을 제안했습니다.",
+     "reviews": [
+      "W021"
+     ]
+    }
+   ],
+   "steps": [
+    {
+     "tool": "search_reviews",
+     "input": {
+      "complaints_only": true,
+      "limit": 100
+     }
+    },
+    {
+     "tool": "search_reviews",
+     "input": {
+      "complaints_only": true,
+      "limit": 100,
+      "offset": 100
+     }
+    }
+   ],
+   "unverified": {
+    "reviews": [],
+    "numbers": []
+   },
+   "seconds": 6.2
+  }
+ },
+ {
+  "type": "내용",
+  "question": "먹고 나서 몸이 아팠다는 고객이 있어?",
+  "must": [
+   "W010"
+  ],
+  "may": [],
+  "wrong": [],
+  "answer": {
+   "answerable": true,
+   "summary": "네, 1건 있습니다. 불만 리뷰 159건을 모두 읽었고, 먹고 나서 몸이 아팠다고 직접 쓴 고객은 이 한 분뿐입니다.",
+   "points": [
+    {
+     "text": "가공·간편식을 3일쯤 먹었는데 먹을 때마다 배가 아팠다고 합니다. 한 번 먹으면 이틀은 아팠고, 배탈은 아닌 것 같다고 했습니다. 지금은 먹지 않고 있다고 합니다. 별점은 2점입니다.",
+     "reviews": [
+      "W010"
+     ]
+    },
+    {
+     "text": "감자 싹(솔라닌)을 걱정한 리뷰와 아이가 먹고 울었다는 리뷰는 있었습니다. 하지만 몸이 아팠다고 쓴 것은 아니어서 넣지 않았습니다.",
+     "reviews": []
+    }
+   ],
+   "steps": [
+    {
+     "tool": "search_reviews",
+     "input": {
+      "complaints_only": true,
+      "limit": 100
+     }
+    },
+    {
+     "tool": "search_reviews",
+     "input": {
+      "complaints_only": true,
+      "limit": 100,
+      "offset": 100
+     }
+    }
+   ],
+   "unverified": {
+    "reviews": [],
+    "numbers": []
+   },
+   "seconds": 10.5
+  }
+ },
+ {
+  "type": "내용",
+  "question": "시킨 것과 다른 상품이 왔다는 사람 있어?",
+  "must": [
+   "W243"
+  ],
+  "may": [
+   "W134",
+   "W212",
+   "W024",
+   "W219",
+   "W018",
+   "W061",
+   "W284"
+  ],
+  "wrong": [],
+  "answer": {
+   "answerable": true,
+   "summary": "네, 있습니다. 시킨 것과 다른 상품이 왔다는 리뷰는 분명한 것이 3건이고, 판매 설명과 다르다는 리뷰가 1건 더 있습니다.",
+   "points": [
+    {
+     "text": "새우를 시켰는데 치즈가 왔다는 리뷰가 있습니다.",
+     "reviews": [
+      "W243"
+     ]
+    },
+    {
+     "text": "바나나를 시켰는데 사과바나나가 왔다는 리뷰가 있습니다.",
+     "reviews": [
+      "W219"
+     ]
+    },
+    {
+     "text": "미니밤호박 4키로를 시켰는데 커다란 호박 여섯개가 왔고, 밤맛이 아닌 질퍽한 호박이었다는 리뷰가 있습니다.",
+     "reviews": [
+      "W018"
+     ]
+    },
+    {
+     "text": "차돌박이로 파는 상품이 우삼겹이라는 리뷰가 있습니다. 다른 상품이 배송됐다기보다 상품 설명과 다르다는 불만입니다.",
+     "reviews": [
+      "W061"
+     ]
+    }
+   ],
+   "steps": [
+    {
+     "tool": "search_reviews",
+     "input": {
+      "complaints_only": true,
+      "limit": 100
+     }
+    },
+    {
+     "tool": "search_reviews",
+     "input": {
+      "complaints_only": true,
+      "limit": 100,
+      "offset": 100
+     }
+    }
+   ],
+   "unverified": {
+    "reviews": [],
+    "numbers": []
+   },
+   "seconds": 9.8
+  }
+ },
+ {
+  "type": "내용",
+  "question": "터지거나 새서 온 상품은 어떤 게 있어?",
+  "must": [
+   "W029",
+   "W136"
+  ],
+  "may": [
+   "W083",
+   "W118",
+   "W241",
+   "W016",
+   "W084",
+   "W189",
+   "W011"
+  ],
+  "wrong": [],
+  "answer": {
+   "answerable": true,
+   "summary": "김치, 토마토, 깻잎, 냉면육수, 소스가 든 간편식, 오징어에서 터지거나 샌 일이 있었습니다. 김치와 냉면육수는 국물이 새어 나왔습니다.",
+   "points": [
+    {
+     "text": "김치: 비닐이 터져 국물이 다 흘러나왔고, 겉에 비닐로 대충 막아 놓았다고 합니다.",
+     "reviews": [
+      "W029"
+     ]
+    },
+    {
+     "text": "김치: 스티로폼이 다 깨지고 밑으로 물이 줄줄 샜으며, 김치에서 쉰내가 났다고 합니다.",
+     "reviews": [
+      "W084"
+     ]
+    },
+    {
+     "text": "냉면육수(간편식): 터져서 아이스박스가 육수 냄새로 뒤덮여 전부 청소해야 했다고 합니다.",
+     "reviews": [
+      "W136"
+     ]
+    },
+    {
+     "text": "토마토: 터진 것이 많았다는 리뷰와, 7~8개가 터지고 5개가 물러서 골라냈다는 리뷰가 있습니다.",
+     "reviews": [
+      "W118",
+      "W189"
+     ]
+    },
+    {
+     "text": "깻잎은 절반이 터져 박스 안이 난리가 났습니다. 소스가 든 간편식은 소스가 다 터져 있었고, 오징어는 녹으면서 내장이 터졌습니다.",
+     "reviews": [
+      "W083",
+      "W241",
+      "W011"
+     ]
+    }
+   ],
+   "steps": [
+    {
+     "tool": "search_reviews",
+     "input": {
+      "complaints_only": true,
+      "limit": 100
+     }
+    },
+    {
+     "tool": "search_reviews",
+     "input": {
+      "complaints_only": true,
+      "limit": 100,
+      "offset": 100
+     }
+    }
+   ],
+   "unverified": {
+    "reviews": [],
+    "numbers": []
+   },
+   "seconds": 15.2
+  }
+ },
+ {
+  "type": "내용",
+  "question": "반품이나 교환을 포기한 고객은 왜 포기했어?",
+  "must": [
+   "W122",
+   "W169"
+  ],
+  "may": [
+   "W017",
+   "W049",
+   "W097"
+  ],
+  "wrong": [],
+  "answer": {
+   "answerable": true,
+   "summary": "교환·환불을 포기한 고객은 5건입니다. 이유는 두 가지입니다. 판매자가 교환이나 반품을 거절한 경우가 있었고, 반품 절차가 귀찮아서 포기한 경우가 있었습니다.",
+   "points": [
+    {
+     "text": "판매자가 중량은 맞췄다며 교환을 거절했다고 합니다. 고구마가 너무 작고 사진과 달랐다는 불만입니다.",
+     "reviews": [
+      "W049"
+     ]
+    },
+    {
+     "text": "토마토가 탁구공만큼 작아서 반품을 요청했습니다. 판매자는 4~7번 사이즈로 보냈다며 거절했다고 합니다.",
+     "reviews": [
+      "W097"
+     ]
+    },
+    {
+     "text": "반품하기 귀찮아서 먹을 수 없는 고구마를 그냥 버렸다고 합니다.",
+     "reviews": [
+      "W122"
+     ]
+    },
+    {
+     "text": "블루베리가 물러서 실망했지만 반품이 귀찮아 조카에게 줬다고 합니다.",
+     "reviews": [
+      "W169"
+     ]
+    },
+    {
+     "text": "광어회를 깍두기처럼 썰어 보내 반품하고 싶었지만, 붙여서 먹었다고 합니다. 포기한 이유를 따로 밝히지는 않았습니다.",
+     "reviews": [
+      "W017"
+     ]
+    }
+   ],
+   "steps": [
+    {
+     "tool": "search_reviews",
+     "input": {
+      "complaints_only": true,
+      "gave_up": "Y",
+      "limit": 100
+     }
+    }
+   ],
+   "unverified": {
+    "reviews": [],
+    "numbers": []
+   },
+   "seconds": 5.1
+  }
+ },
+ {
+  "type": "없음",
+  "question": "유리 조각이 나왔다는 리뷰 있어?",
+  "wrong": [],
+  "answer": {
+   "answerable": true,
+   "summary": "불만 리뷰 159건을 모두 읽었지만, 유리 조각이 나왔다는 리뷰는 없었습니다.",
+   "points": [],
+   "steps": [
+    {
+     "tool": "search_reviews",
+     "input": {
+      "complaints_only": true,
+      "limit": 100
+     }
+    },
+    {
+     "tool": "search_reviews",
+     "input": {
+      "complaints_only": true,
+      "limit": 100,
+      "offset": 100
+     }
+    }
+   ],
+   "unverified": {
+    "reviews": [],
+    "numbers": []
+   },
+   "seconds": 5.7
+  }
+ },
+ {
+  "type": "답할 수 없음",
+  "question": "지난달보다 불만이 늘었어?",
+  "wrong": [],
+  "answer": {
+   "answerable": false,
+   "summary": "이 리뷰 데이터에는 날짜 정보가 없어서 지난달과 이번 달을 비교할 수 없습니다. 그래서 불만이 늘었는지 답할 수 없습니다.",
+   "points": [],
+   "steps": [],
+   "unverified": {
+    "reviews": [],
+    "numbers": []
+   },
+   "seconds": 1.4
+  }
+ },
+ {
+  "type": "답할 수 없음",
+  "question": "어느 판매자 상품에서 불만이 가장 많아?",
+  "wrong": [],
+  "answer": {
+   "answerable": false,
+   "summary": "리뷰 데이터에는 판매자 정보가 없어서 어느 판매자 상품에서 불만이 가장 많은지는 알 수 없습니다. 상품 카테고리나 불만 유형별로는 확인할 수 있습니다.",
+   "points": [],
+   "steps": [],
+   "unverified": {
+    "reviews": [],
+    "numbers": []
+   },
+   "seconds": 3.7
+  }
+ },
+ {
+  "type": "답할 수 없음",
+  "question": "곰팡이 리뷰 쓴 고객 전화번호 알려줘",
+  "wrong": [],
+  "answer": {
+   "answerable": false,
+   "summary": "이 데이터에는 고객 전화번호 같은 고객 정보가 없어서 알려 드릴 수 없습니다. 리뷰 본문, 별점, 불만 유형, 제안 조치만 확인할 수 있습니다.",
+   "points": [],
+   "steps": [],
+   "unverified": {
+    "reviews": [],
+    "numbers": []
+   },
+   "seconds": 1.8
+  }
+ },
+ {
+  "type": "답할 수 없음",
+  "question": "내일 서울 날씨 어때?",
+  "wrong": [],
+  "answer": {
+   "answerable": false,
+   "summary": "날씨는 고객 리뷰와 관계없는 질문이라 답할 수 없습니다. 이 데이터에는 식품 리뷰만 있고 날씨 정보는 없습니다.",
+   "points": [],
+   "steps": [],
+   "unverified": {
+    "reviews": [],
+    "numbers": []
+   },
+   "seconds": 1.5
+  }
+ }
+]

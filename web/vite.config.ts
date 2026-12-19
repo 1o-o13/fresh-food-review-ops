@@ -6,5 +6,5 @@ const api = 'http://127.0.0.1:8000'
 
 export default defineConfig({
   plugins: [react(), tailwindcss()],
-  server: { proxy: { '/options': api, '/reviews': api, '/stats': api } },
+  server: { proxy: { '/options': api, '/reviews': api, '/stats': api, '/ask': api } },
 })

@@ -13,6 +13,7 @@ from fastapi.staticfiles import StaticFiles
 from psycopg.rows import dict_row
 from pydantic import BaseModel, Field, StringConstraints
 
+import agent
 from classify import CATEGORIES, TYPES, fix_output
 from load_db import DATABASE_URL
 from suggest_action import ACTIONS
@@ -186,6 +187,26 @@ def cancel_approval(db: Db, review_id: int):
     saved = get_current(db, review_id)
     db.commit()
     return saved
+
+
+class Question(BaseModel):
+    batch: str
+    question: Annotated[str, StringConstraints(strip_whitespace=True, min_length=2, max_length=300)]
+
+
+@app.post("/ask")
+def ask(body: Question):
+    """에이전트가 리뷰를 조회해 답한다. cited는 근거로 든 리뷰의 원문이다."""
+    with psycopg.connect(DATABASE_URL) as db:   # 답을 기다리는 동안 DB 연결을 잡아 두지 않는다
+        check_batch(db, body.batch)
+    try:
+        answer = agent.ask(body.question, body.batch, DATABASE_URL)
+    except agent.AgentError as e:
+        raise HTTPException(503, str(e))
+    codes = [c for p in answer["points"] for c in p["reviews"]]
+    with psycopg.connect(DATABASE_URL, row_factory=dict_row) as db:
+        cited = db.execute(f"SELECT {CURRENT} FROM review_current WHERE batch = %s AND code = ANY(%s)", (body.batch, codes)).fetchall()
+    return {**answer, "cited": {r["code"]: r for r in cited}}
 
 
 class WebFiles(StaticFiles):

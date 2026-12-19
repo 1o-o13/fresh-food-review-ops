@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useFetch, type Options } from './api'
+import { Ask } from './Ask'
 import { Overview } from './Overview'
 import { ReviewDesk } from './ReviewDesk'
 import { Failed, Loading } from './ui'
@@ -7,6 +8,9 @@ import { Failed, Loading } from './ui'
 /** 화면 상태(보기·필터·선택한 리뷰)는 주소에 둔다. 새로고침하거나 주소를 보내도 같은 화면이 열린다. */
 export type Params = Partial<Record<'view' | 'batch' | 'category' | 'main' | 'action' | 'status' | 'page' | 'id', string>>
 export type Go = (next: Params) => void
+
+const VIEWS = { overview: '현황', review: '리뷰 검토', ask: '질문하기' }
+type View = keyof typeof VIEWS
 
 const read = (): Params => Object.fromEntries(new URLSearchParams(location.search))
 
@@ -29,7 +33,7 @@ export function App() {
   const [params, go] = useParams()
   const options = useFetch<Options>('/options')
   const batch = params.batch ?? options.data?.batches[0]
-  const view = params.view === 'review' ? 'review' : 'overview'
+  const view: View = params.view && params.view in VIEWS ? (params.view as View) : 'overview'
 
   return (
     <>
@@ -37,14 +41,14 @@ export function App() {
         <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3 sm:px-6">
           <h1 className="text-lg font-bold">신선식품 리뷰 검토</h1>
           <nav className="flex gap-1" aria-label="화면">
-            {(['overview', 'review'] as const).map((v) => (
+            {(Object.keys(VIEWS) as View[]).map((v) => (
               <button
                 key={v}
                 aria-current={view === v ? 'page' : undefined}
                 onClick={() => go({ batch, view: v })}
                 className="min-h-10 rounded-md px-3 font-medium text-muted hover:text-ink aria-[current]:bg-leaf-soft aria-[current]:text-leaf-deep"
               >
-                {v === 'overview' ? '현황' : '리뷰 검토'}
+                {VIEWS[v]}
               </button>
             ))}
           </nav>
@@ -69,6 +73,8 @@ export function App() {
           <p>아직 넣은 리뷰가 없어요. README 11번의 적재 명령으로 리뷰 묶음을 먼저 넣어 주세요.</p>
         ) : view === 'overview' ? (
           <Overview batch={batch} go={go} />
+        ) : view === 'ask' ? (
+          <Ask key={batch} batch={batch} />
         ) : (
           <ReviewDesk options={options.data} params={{ ...params, batch }} go={go} />
         )}

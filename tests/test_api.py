@@ -13,6 +13,7 @@ from fastapi.testclient import TestClient
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 import api  # noqa: E402
 import load_db  # noqa: E402
+import review_tools  # noqa: E402
 from corrections import load_pred  # noqa: E402
 from suggest_action import load_actions  # noqa: E402
 
@@ -186,6 +187,39 @@ class Api(unittest.TestCase):
         self.assertEqual(self.client.post(url, json={"source": "시험"}).status_code, 409)
         self.assertEqual(self.client.delete(url).status_code, 409)
         self.assertEqual(self.client.post("/reviews/0/approval", json={"source": "시험"}).status_code, 404)
+
+    def ask(self, status, **body):
+        r = self.client.post("/ask", json={"batch": BATCH, "question": "녹아서 왔어?", **body})
+        self.assertEqual(r.status_code, status, r.text)
+        return r.json()
+
+    def test_ask_attaches_review_text(self):
+        answer = {"answerable": True, "summary": "있어요", "steps": [], "seconds": 1,
+                  "points": [{"text": "녹음", "reviews": ["W105"]}], "unverified": {"reviews": [], "numbers": []}}
+        with mock.patch.object(api.agent, "ask", return_value=answer) as called:
+            cited = self.ask(200)["cited"]
+            self.ask(404, batch="없는 묶음")
+            self.ask(422, question="  ")
+            self.assertEqual(called.call_count, 1)   # 잘못된 요청으로 Claude를 부르지 않는다
+        self.assertEqual((list(cited), cited["W105"]["id"]), (["W105"], self.id_of("W105")))
+
+    def test_ask_failure_is_explained(self):
+        with mock.patch.object(api.agent, "ask", side_effect=api.agent.AgentError("다시 시도")):
+            self.assertEqual(self.ask(503)["detail"], "다시 시도")
+
+    def test_agent_tools_match_stats(self):
+        with mock.patch.object(review_tools, "DATABASE_URL", TEST_URL), mock.patch.object(review_tools, "batch", BATCH):
+            s = self.get("/stats")
+            mains = review_tools.count_reviews("main", complaints_only=True)
+            self.assertEqual([(g["value"], g["count"]) for g in mains["groups"]], [(r["main"], r["count"]) for r in s["by_type"]])
+            self.assertEqual({r["category"]: (r["food"], r["complaints"]) for r in review_tools.complaint_rates()},
+                             {r["category"]: (r["food"], r["complaints"]) for r in s["by_category"]})
+            pages = [review_tools.search_reviews(True, limit=100, offset=n)["reviews"] for n in (0, 100)]
+            self.assertEqual(len({r["code"] for p in pages for r in p}), s["complaints"])
+            self.assertEqual([r["code"] for r in review_tools.search_reviews(False, keywords=["곰팡이"])["reviews"]], ["W254"])
+            self.assertIn("note", review_tools.search_reviews(False, keywords=["100%_'"]))   # 특수문자도 글자 그대로 찾는다
+            with self.assertRaises(psycopg.errors.ReadOnlySqlTransaction):
+                review_tools.query("DELETE FROM approvals RETURNING review_id", {})
 
     def test_options(self):
         o = self.get("/options")

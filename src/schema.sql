@@ -51,6 +51,25 @@ CREATE TABLE IF NOT EXISTS approvals (
     created_at timestamptz NOT NULL DEFAULT now()
 );
 
+-- 운영 도구 계정. corrections·approvals의 source에는 로그인한 아이디가 남으므로, 계정을 지워도 기록은 그대로다.
+CREATE TABLE IF NOT EXISTS users (
+    id            integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    username      text NOT NULL UNIQUE,
+    password_hash text NOT NULL,                         -- scrypt: 소금$해시
+    created_at    timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS sessions (
+    token_hash text PRIMARY KEY,                         -- 쿠키에 담긴 토큰의 SHA-256
+    user_id    integer NOT NULL REFERENCES users ON DELETE CASCADE,
+    expires_at timestamptz NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS login_failures (
+    username  text NOT NULL,                             -- 없는 아이디로 시도한 것도 센다
+    failed_at timestamptz NOT NULL DEFAULT now()
+);
+
 -- 수정이 반영된 지금 값. 같은 칸을 여러 번 고쳤으면 마지막 값이 남는다.
 CREATE OR REPLACE VIEW review_current AS
 SELECT v.*,

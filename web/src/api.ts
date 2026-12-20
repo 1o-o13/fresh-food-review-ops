@@ -67,6 +67,9 @@ export interface Change {
   after: string
 }
 
+/** 로그인이 풀렸음을 App에 알린다. App은 로그인 화면을 띄운다. */
+export const LOGGED_OUT = 'logged-out'
+
 export async function request<T>(path: string, init?: RequestInit): Promise<T> {
   let res: Response
   try {
@@ -75,6 +78,7 @@ export async function request<T>(path: string, init?: RequestInit): Promise<T> {
     throw new Error('서버에 연결하지 못했어요. API 서버가 켜져 있는지 확인해 주세요.')
   }
   if (!res.ok) {
+    if (res.status === 401) dispatchEvent(new Event(LOGGED_OUT))
     const detail = await res.json().then((b) => b.detail, () => null)
     throw new Error(typeof detail === 'string' ? detail : `요청을 처리하지 못했어요 (오류 ${res.status})`)
   }

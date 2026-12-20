@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
-import { useFetch, type Options } from './api'
+import { LOGGED_OUT, send, useFetch, type Options } from './api'
 import { Ask } from './Ask'
+import { Login } from './Login'
 import { Overview } from './Overview'
 import { ReviewDesk } from './ReviewDesk'
 import { Failed, Loading } from './ui'
@@ -30,9 +31,24 @@ function useParams(): [Params, Go] {
 }
 
 export function App() {
+  const { data, error, reload } = useFetch<{ username: string | null }>('/me')
+  useEffect(() => {
+    addEventListener(LOGGED_OUT, reload)
+    return () => removeEventListener(LOGGED_OUT, reload)
+  }, [reload])
+
+  if (error) return <Failed message={error} retry={reload} />
+  if (!data) return <Loading rows={6} />
+  if (!data.username) return <Login onDone={reload} />
+  return <Desk username={data.username} onLogout={reload} />
+}
+
+function Desk({ username, onLogout }: { username: string; onLogout: () => void }) {
   const [params, go] = useParams()
   const options = useFetch<Options>('/options')
   const batch = params.batch ?? options.data?.batches[0]
+  const [logoutFailed, setLogoutFailed] = useState('')
+  const logout = () => send('POST', '/logout').then(onLogout, (e: Error) => setLogoutFailed(e.message))
   const view: View = params.view && params.view in VIEWS ? (params.view as View) : 'overview'
 
   return (
@@ -61,6 +77,19 @@ export function App() {
                 ))}
               </select>
             </label>
+          )}
+          <div className="flex items-center gap-2 text-sm">
+            <span className="max-w-40 truncate" title={username}>
+              {username} 님
+            </span>
+            <button className="control" onClick={logout}>
+              로그아웃
+            </button>
+          </div>
+          {logoutFailed && (
+            <p role="alert" className="text-sm text-danger">
+              로그아웃하지 못했어요. {logoutFailed}
+            </p>
           )}
         </div>
       </header>

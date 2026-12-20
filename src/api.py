@@ -1,18 +1,21 @@
 """리뷰 조회·집계·검토 API.
 
 실행: uvicorn api:app --app-dir src     (화면: http://127.0.0.1:8000  문서: /docs)
-주의: 로그인 기능이 없어 내 PC에서만 쓴다. 외부에 공개하기 전에 수정 API에 인증을 붙여야 한다.
+로그인해야 쓸 수 있다. 계정은 python src/accounts.py set 아이디 로 만든다.
+새 API는 app이 아니라 api에 붙인다. api에 붙은 주소는 모두 로그인을 확인한다.
 """
 from pathlib import Path
 from typing import Annotated, Literal
 
 import psycopg
-from fastapi import Depends, FastAPI, HTTPException, Query, Request
+from fastapi import APIRouter, Depends, FastAPI, HTTPException, Query, Request, Response
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from psycopg.rows import dict_row
 from pydantic import BaseModel, Field, StringConstraints
 
+import accounts
 import agent
 from classify import CATEGORIES, TYPES, fix_output
 from load_db import DATABASE_URL
@@ -25,6 +28,8 @@ ALLOWED = {"is_food": ["Y", "N"], "category": CATEGORIES, "has_complaint": ["Y",
            "action": ACTIONS, "gave_up": ["Y", "N"]}
 STATUSES = ["미검토", "승인", "수정"]
 WEB = Path(__file__).resolve().parents[1] / "web" / "dist"   # web에서 npm run build로 만든 화면
+
+COOKIE = "session"
 
 app = FastAPI(title="신선식품 리뷰 API")
 
@@ -40,9 +45,66 @@ Db = Annotated[psycopg.Connection, Depends(get_db)]
 Text = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=1000)]
 
 
+def find_user(request: Request) -> str | None:
+    token = request.cookies.get(COOKIE)
+    if not token:
+        return None
+    with psycopg.connect(DATABASE_URL) as db:   # 질문 API가 답을 기다리는 동안 연결을 잡지 않도록 따로 열고 닫는다
+        row = db.execute("SELECT u.username FROM sessions s JOIN users u ON u.id = s.user_id "
+                         "WHERE s.token_hash = %s AND s.expires_at > now()", (accounts.hash_token(token),)).fetchone()
+    return row[0] if row else None
+
+
+def require_user(username: Annotated[str | None, Depends(find_user)]) -> str:
+    if username is None:
+        raise HTTPException(401, "로그인이 필요해요")
+    return username
+
+
+User = Annotated[str, Depends(require_user)]
+api = APIRouter(dependencies=[Depends(require_user)])
+
+
 @app.exception_handler(psycopg.DataError)
 def bad_value(_: Request, __: psycopg.DataError):
     return JSONResponse({"detail": "DB에 저장하거나 찾을 수 없는 값이에요"}, status_code=422)
+
+
+@app.exception_handler(RequestValidationError)
+def bad_request(_: Request, e: RequestValidationError):
+    return JSONResponse({"detail": [{"loc": x["loc"], "msg": x["msg"]} for x in e.errors()]}, status_code=422)   # 비밀번호가 실릴 수 있어 입력값은 되돌려 주지 않는다
+
+
+class Login(BaseModel):
+    username: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=50)]
+    password: Annotated[str, Field(min_length=1, max_length=accounts.MAX_PASSWORD)]
+
+
+@app.post("/login")
+def login(db: Db, body: Login, request: Request, response: Response):
+    try:
+        token = accounts.log_in(db, body.username, body.password)
+    except accounts.TooManyFails:
+        raise HTTPException(429, f"여러 번 틀려서 잠시 막았어요. {accounts.FAIL_MINUTES}분 뒤에 다시 시도해 주세요")
+    if token is None:
+        raise HTTPException(401, "아이디나 비밀번호가 맞지 않아요")
+    response.set_cookie(COOKIE, token, max_age=accounts.SESSION_HOURS * 3600, httponly=True, samesite="strict",
+                        secure=request.url.scheme == "https")
+    return {"username": body.username}
+
+
+@app.get("/me")
+def me(username: Annotated[str | None, Depends(find_user)]):
+    """로그인하지 않았으면 null. 화면이 로그인 창을 띄울지 정할 때 쓴다."""
+    return {"username": username}
+
+
+@app.post("/logout")
+def logout(db: Db, request: Request, response: Response):
+    db.execute("DELETE FROM sessions WHERE token_hash = %s", (accounts.hash_token(request.cookies.get(COOKIE, "")),))
+    db.commit()
+    response.delete_cookie(COOKIE)
+    return {"username": None}
 
 
 def check_batch(db: psycopg.Connection, batch: str) -> None:
@@ -62,14 +124,14 @@ def lock_review(db: psycopg.Connection, review_id: int) -> dict:
     return get_current(db, review_id)
 
 
-@app.get("/options")
+@api.get("/options")
 def options(db: Db):
     """화면의 선택 칸에 넣을 값"""
     batches = [r["name"] for r in db.execute("SELECT name FROM batches ORDER BY id DESC")]
     return {"batches": batches, "status": STATUSES, **ALLOWED}
 
 
-@app.get("/reviews")
+@api.get("/reviews")
 def list_reviews(db: Db, batch: str,
                  category: Literal[*CATEGORIES] | None = None,
                  main: Literal[*MAINS] | None = None,
@@ -87,7 +149,7 @@ def list_reviews(db: Db, batch: str,
     return {"total": total, "items": items}
 
 
-@app.get("/reviews/{review_id}")
+@api.get("/reviews/{review_id}")
 def get_review(db: Db, review_id: int):
     """current=수정이 반영된 지금 값, ai=AI가 낸 원래 값, corrections=수정 기록"""
     one = lambda sql: db.execute(sql, (review_id,)).fetchone()  # noqa: E731
@@ -101,7 +163,7 @@ def get_review(db: Db, review_id: int):
     }
 
 
-@app.get("/stats")
+@api.get("/stats")
 def stats(db: Db, batch: str):
     """주간 리포트와 같은 기준: 불만은 식품 리뷰 중에서만 센다."""
     check_batch(db, batch)
@@ -131,11 +193,10 @@ class Change(BaseModel):
 class Correction(BaseModel):
     changes: Annotated[list[Change], Field(min_length=1)]
     reason: Text
-    source: Text
 
 
-@app.post("/reviews/{review_id}/corrections", status_code=201)
-def add_correction(db: Db, review_id: int, body: Correction):
+@api.post("/reviews/{review_id}/corrections", status_code=201)
+def add_correction(db: Db, user: User, review_id: int, body: Correction):
     """함께 바뀌어야 하는 칸(식품여부·카테고리·유형 등)은 changes에 한 번에 보낸다."""
     now = lock_review(db, review_id)
     after = dict(now)
@@ -156,29 +217,25 @@ def add_correction(db: Db, review_id: int, body: Correction):
         raise HTTPException(422, "불만이 있는 식품 리뷰에만 조치를 정할 수 있어요")
     with db.cursor() as cur:
         cur.executemany("INSERT INTO corrections (review_id, field, before, after, reason, source) VALUES (%s, %s, %s, %s, %s, %s)",
-                        [(review_id, c.field, c.before, c.after, body.reason, body.source) for c in body.changes])
+                        [(review_id, c.field, c.before, c.after, body.reason, user) for c in body.changes])
     saved = get_current(db, review_id)
     db.commit()   # 저장이 확정된 뒤에 성공 응답을 보낸다
     return saved
 
 
-class Approval(BaseModel):
-    source: Text
-
-
-@app.post("/reviews/{review_id}/approval", status_code=201)
-def approve(db: Db, review_id: int, body: Approval):
+@api.post("/reviews/{review_id}/approval", status_code=201)
+def approve(db: Db, user: User, review_id: int):
     """AI 결과가 맞다고 확인한 기록. 이미 검토한 리뷰는 거절한다."""
     status = lock_review(db, review_id)["status"]
     if status != "미검토":
         raise HTTPException(409, f"이미 검토한 리뷰예요({status}). 새로 불러와 확인해 주세요")
-    db.execute("INSERT INTO approvals (review_id, source) VALUES (%s, %s)", (review_id, body.source))
+    db.execute("INSERT INTO approvals (review_id, source) VALUES (%s, %s)", (review_id, user))
     saved = get_current(db, review_id)
     db.commit()
     return saved
 
 
-@app.delete("/reviews/{review_id}/approval")
+@api.delete("/reviews/{review_id}/approval")
 def cancel_approval(db: Db, review_id: int):
     """잘못 누른 승인을 되돌린다."""
     if lock_review(db, review_id)["status"] != "승인":
@@ -194,7 +251,7 @@ class Question(BaseModel):
     question: Annotated[str, StringConstraints(strip_whitespace=True, min_length=2, max_length=300)]
 
 
-@app.post("/ask")
+@api.post("/ask")
 def ask(body: Question):
     """에이전트가 리뷰를 조회해 답한다. cited는 근거로 든 리뷰의 원문이다."""
     with psycopg.connect(DATABASE_URL) as db:   # 답을 기다리는 동안 DB 연결을 잡아 두지 않는다
@@ -207,6 +264,9 @@ def ask(body: Question):
     with psycopg.connect(DATABASE_URL, row_factory=dict_row) as db:
         cited = db.execute(f"SELECT {CURRENT} FROM review_current WHERE batch = %s AND code = ANY(%s)", (body.batch, codes)).fetchall()
     return {**answer, "cited": {r["code"]: r for r in cited}}
+
+
+app.include_router(api)
 
 
 class WebFiles(StaticFiles):

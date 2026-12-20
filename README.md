@@ -162,7 +162,8 @@ project2_이커머스_신선식품리뷰분석/
     ├── report.py                                    # 5주차
     ├── recount_week1.py, build_dashboard.py, corrections.py, make_holdout2.py, compare_week6.py   # 6주차
     ├── make_action_test.py, suggest_action.py       # 고객 조치 제안
-    └── accept_inbox.py                              # 자동 실행의 파일 접수 (흐름은 pipeline/)
+    ├── accept_inbox.py                              # 자동 실행의 파일 접수 (흐름은 pipeline/)
+    └── accounts.py                                  # 로그인 계정
 ```
 
 ## 8. 실행 방법
@@ -207,7 +208,7 @@ python src/build_dashboard.py
 - **기준을 고친 효과는 어떻게 쟀나?** → 기준을 고칠 때 들여다본 시험셋으로 채점하면 점수가 부풀기 때문에, 아직 쓰지 않은 리뷰 60개를 새로 뽑아 모델을 돌리기 전에 정답을 확정하고 비교했습니다(91.8% → 95.9%). 2개 차이라 우연일 수 있다는 점과 부작용 1건도 함께 공개했습니다.
 - **LLM이 쓴 개선 제안을 믿어도 되나?** → 인용 30개를 원문과 대조해 3개 문제를 찾았습니다. 그래서 제안에는 근거 리뷰 ID를 꼭 달고 "담당 부서 검토 필요"로 표시했습니다.
 
-## 11. 운영 도구: DB·API, 검토 화면, 질문 에이전트, 자동 실행
+## 11. 운영 도구: DB·API, 로그인, 검토 화면, 질문 에이전트, 자동 실행
 리뷰·AI 분류·조치 제안을 PostgreSQL에 넣고 FastAPI로 조회·집계·수정합니다. 설계 원칙은 파일로 쓸 때와 같습니다: **AI 원래 결과는 고치지 않고, 사람이 고친 값은 따로 쌓아 읽을 때 덧씌웁니다.**
 
 ```powershell
@@ -215,6 +216,7 @@ python -m venv .venv
 .venv\Scripts\pip install -r requirements.txt
 docker compose up -d --wait
 .venv\Scripts\python src\load_db.py --batch week_batch_300
+.venv\Scripts\python src\accounts.py set 아이디      # 로그인 계정 만들기 (비밀번호는 실행한 뒤 입력)
 cd web; npm install; npm run build; cd ..
 .venv\Scripts\uvicorn api:app --app-dir src
 ```
@@ -222,6 +224,13 @@ cd web; npm install; npm run build; cd ..
 - 화면: http://127.0.0.1:8000 (API 문서는 `/docs`)
 - 코드를 새로 받은 뒤에는 `load_db.py`를 다시 실행하세요. 새 테이블만 더해지고 기존 내용은 그대로입니다.
 - 화면을 고칠 때는 서버를 켜 둔 채 `web`에서 `npm run dev`를 쓰면 바로 반영됩니다.
+
+**로그인 ([`src/accounts.py`](src/accounts.py))**
+- 로그인하지 않으면 리뷰 조회·수정·질문을 모두 거절합니다. 가입 화면은 없고 관리자가 명령으로 계정을 만듭니다. 비밀번호를 바꿀 때는 `set`을 다시 실행하고, 계정을 지울 때는 `remove`를 씁니다.
+- 승인·수정 기록에는 화면에서 보낸 이름이 아니라 서버가 확인한 로그인 아이디가 남습니다.
+- 비밀번호는 scrypt 해시로만 저장합니다. 로그인 쿠키는 자바스크립트로 읽을 수 없고, DB에는 쿠키 값의 해시만 있습니다.
+- 로그인은 12시간 유지됩니다. 로그아웃하거나 비밀번호를 바꾸면 서버에서 바로 끊깁니다.
+- 같은 아이디로 15분 안에 5번 틀리면 잠시 막습니다.
 
 **화면 (React · TypeScript · Tailwind, [`web/src`](web/src))**
 - **현황:** 검토할 리뷰 수, 불만 유형·조치·카테고리별 건수. 막대를 누르면 그 리뷰만 걸러진 검토 화면이 열립니다.
@@ -231,6 +240,7 @@ cd web; npm install; npm run build; cd ..
 
 | API | 기능 |
 |---|---|
+| `POST /login`, `POST /logout`, `GET /me` | 로그인, 로그아웃, 지금 로그인한 아이디 (나머지 API는 모두 로그인 필요) |
 | `GET /reviews?batch=` | 검토 상태·카테고리·주 불만·조치로 걸러 보기 |
 | `GET /reviews/{id}` | 지금 값, AI 원래 값, 수정 기록 |
 | `GET /stats?batch=` | 유형·카테고리·조치별 건수 (주간 리포트와 같은 기준) |
@@ -277,5 +287,6 @@ docker compose --profile airflow up -d --wait --build
 - 테이블 구조: [`src/schema.sql`](src/schema.sql)
 - 시험: `.venv\Scripts\python -m unittest discover tests` (DB가 꺼져 있으면 API 시험은 건너뜀), 화면은 `web`에서 `npm test`
 - 한계: 에이전트는 내 PC에 로그인된 Claude Code(`claude` 명령)로 실행됩니다. 서버에 배포하려면 Claude API로 바꿔야 합니다.
-- 한계: 로그인 기능이 없어 내 PC에서만 씁니다. 검토한 사람 이름도 직접 적는 값이라 본인 확인이 되지 않습니다. 외부에 공개하려면 인증이 먼저 필요합니다.
+- 한계: 계정마다 권한이 나뉘어 있지 않아 로그인한 사람은 누구나 승인·수정·승인 취소를 할 수 있습니다. 외부에 공개할 때는 비밀번호가 암호화되어 오가도록 HTTPS로 연결해야 합니다.
+- 한계: 12시간이 지나 로그인이 풀리면 저장하지 않은 수정 내용은 사라집니다.
 - 한계: 새 화면에서 고친 값은 DB에만 쌓입니다. 기존 주간 리포트와 HTML 대시보드는 CSV를 읽으므로, 고친 뒤에는 새 화면과 숫자가 달라집니다.

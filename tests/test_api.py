@@ -4,6 +4,7 @@
 """
 import sys
 import unittest
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from unittest import mock
 
@@ -11,6 +12,7 @@ import psycopg
 from fastapi.testclient import TestClient
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+import accounts  # noqa: E402
 import api  # noqa: E402
 import load_db  # noqa: E402
 import review_tools  # noqa: E402
@@ -18,6 +20,7 @@ from corrections import load_pred  # noqa: E402
 from suggest_action import load_actions  # noqa: E402
 
 BATCH = "week_batch_300"
+USER, PASSWORD = "시험", "test-only-password"   # 시험용 DB에만 만드는 계정
 TEST_URL = psycopg.conninfo.make_conninfo(load_db.DATABASE_URL, dbname="reviews_test")
 
 
@@ -41,15 +44,23 @@ class Api(unittest.TestCase):
             db.execute("DROP SCHEMA public CASCADE; CREATE SCHEMA public")
             load_db.create_tables(db)
             self.assertTrue(load_db.load_batch(db, BATCH))
+            accounts.set_password(db, USER, PASSWORD)
+        self.client.cookies.clear()
+        self.log_in()
+
+    def log_in(self, status=200, username=USER, password=PASSWORD):
+        r = self.client.post("/login", json={"username": username, "password": password})
+        self.assertEqual(r.status_code, status, r.text)
+        return r
 
     def get(self, path, status=200, **params):
         r = self.client.get(path, params={"batch": BATCH, **params})
         self.assertEqual(r.status_code, status, r.text)
         return r.json()
 
-    def fix(self, code, status, *changes, reason="시험", source="시험"):
+    def fix(self, code, status, *changes, reason="시험"):
         r = self.client.post(f"/reviews/{self.id_of(code)}/corrections", json={
-            "changes": [dict(zip(("field", "before", "after"), c)) for c in changes], "reason": reason, "source": source})
+            "changes": [dict(zip(("field", "before", "after"), c)) for c in changes], "reason": reason})
         self.assertEqual(r.status_code, status, r.text)
         return r.json()
 
@@ -110,7 +121,7 @@ class Api(unittest.TestCase):
         self.assertEqual(self.fix("W008", 201, ("main", "맛", "포장"))["main"], "포장")
         d = self.get(f"/reviews/{self.id_of('W008')}")
         self.assertEqual((d["current"]["main"], d["ai"]["classification"]["main"]), ("포장", "맛"))
-        self.assertEqual([(c["before"], c["after"]) for c in d["corrections"]], [("맛", "포장")])
+        self.assertEqual([(c["before"], c["after"], c["source"]) for c in d["corrections"]], [("맛", "포장", USER)])
         count = lambda s, t: next(r["count"] for r in s["by_type"] if r["main"] == t)  # noqa: E731
         self.assertEqual(count(self.get("/stats"), "포장"), count(before, "포장") + 1)
         self.fix("W008", 409, ("main", "맛", "배송"))   # 옛 값을 보고 고치려 함
@@ -170,23 +181,23 @@ class Api(unittest.TestCase):
         url = f"/reviews/{self.id_of('W008')}/approval"
         count = lambda: {r["status"]: r["count"] for r in self.get("/stats")["by_status"]}  # noqa: E731
         start = count()
-        self.assertEqual(self.client.post(url, json={"source": " "}).status_code, 422)
         self.assertEqual(self.client.delete(url).status_code, 409)
-        self.assertEqual(self.client.post(url, json={"source": "시험"}).json()["status"], "승인")
-        self.assertEqual(self.client.post(url, json={"source": "시험"}).status_code, 409)
+        self.assertEqual(self.client.post(url).json()["status"], "승인")
+        self.assertEqual(self.client.post(url).status_code, 409)
         found = self.client.get("/reviews", params={"batch": BATCH, "status": "승인"}).json()
         self.assertEqual([x["code"] for x in found["items"]], ["W008"])
+        self.assertEqual(self.get(f"/reviews/{self.id_of('W008')}")["approval"]["source"], USER)
         self.assertEqual(count(), {**start, "미검토": start["미검토"] - 1, "승인": 1})
         self.assertEqual(self.client.delete(url).json()["status"], "미검토")
         self.assertEqual(count(), start)
 
     def test_corrected_review_counts_as_reviewed(self):
         url = f"/reviews/{self.id_of('W008')}/approval"
-        self.client.post(url, json={"source": "시험"})
+        self.client.post(url)
         self.assertEqual(self.fix("W008", 201, ("main", "맛", "포장"))["status"], "수정")
-        self.assertEqual(self.client.post(url, json={"source": "시험"}).status_code, 409)
+        self.assertEqual(self.client.post(url).status_code, 409)
         self.assertEqual(self.client.delete(url).status_code, 409)
-        self.assertEqual(self.client.post("/reviews/0/approval", json={"source": "시험"}).status_code, 404)
+        self.assertEqual(self.client.post("/reviews/0/approval").status_code, 404)
 
     def ask(self, status, **body):
         r = self.client.post("/ask", json={"batch": BATCH, "question": "녹아서 왔어?", **body})
@@ -224,6 +235,70 @@ class Api(unittest.TestCase):
     def test_options(self):
         o = self.get("/options")
         self.assertEqual((o["batches"], o["status"], o["main"]), ([BATCH], ["미검토", "승인", "수정"], api.MAINS))
+
+    def test_every_api_needs_login(self):
+        self.client.cookies.clear()
+        public = {"/login", "/logout", "/me"}
+        checked = 0
+        for path, methods in api.app.openapi()["paths"].items():
+            for method in methods:
+                if path not in public:
+                    r = self.client.request(method, path.replace("{review_id}", "1"), json={} if method == "post" else None)
+                    self.assertEqual(r.status_code, 401, (method, path))
+                    checked += 1
+        self.assertEqual(checked, 8)
+        self.assertEqual(self.get("/me"), {"username": None})
+        self.client.cookies.set("session", "made-up")
+        self.get("/stats", 401)
+
+    def test_login_and_logout(self):
+        cookie = self.log_in().headers["set-cookie"]
+        self.assertIn("HttpOnly", cookie)
+        self.assertIn("SameSite=strict", cookie)
+        self.assertEqual(self.get("/me"), {"username": USER})
+        token = self.client.cookies["session"]
+        with psycopg.connect(TEST_URL) as db:   # DB가 새어 나가도 바로 쓸 수 있는 값이 없어야 한다
+            stored = str(db.execute("SELECT token_hash FROM sessions").fetchall() + db.execute("SELECT password_hash FROM users").fetchall())
+        self.assertNotIn(token, stored)
+        self.assertNotIn(PASSWORD, stored)
+        self.client.post("/logout")
+        self.client.cookies.set("session", token)   # 로그아웃한 쿠키를 다시 써도 막힌다
+        self.get("/stats", 401)
+        secure = TestClient(api.app, base_url="https://testserver").post("/login", json={"username": USER, "password": PASSWORD})
+        self.assertIn("Secure", secure.headers["set-cookie"])
+
+    def test_session_ends(self):
+        with psycopg.connect(TEST_URL) as db:
+            db.execute("UPDATE sessions SET expires_at = now() - interval '1 second'")
+        self.get("/stats", 401)
+        self.log_in()
+        with psycopg.connect(TEST_URL) as db:
+            accounts.set_password(db, USER, "another-password")
+        self.get("/stats", 401)
+        self.log_in(401)
+        self.log_in(password="another-password")
+        with psycopg.connect(TEST_URL) as db:
+            db.execute("DELETE FROM users")
+        self.get("/stats", 401)
+
+    def test_wrong_logins_are_limited(self):
+        self.assertEqual(self.log_in(401, password="틀린 비밀번호").json(), self.log_in(401, username="없는 사람").json())
+        self.log_in()   # 성공하면 횟수를 다시 센다
+        with ThreadPoolExecutor(8) as pool:   # 한꺼번에 시도해도 5번까지만 확인한다
+            codes = list(pool.map(lambda _: self.client.post("/login", json={"username": USER, "password": "x"}).status_code, range(8)))
+        self.assertEqual(sorted(codes), [401] * 5 + [429] * 3)
+        self.log_in(429)   # 막힌 동안에는 맞는 비밀번호도 받지 않는다
+        self.log_in(401, username="다른 사람")
+        with psycopg.connect(TEST_URL) as db:
+            db.execute("UPDATE login_failures SET failed_at = now() - interval '16 minutes'")
+        self.log_in()
+
+    def test_bad_login_input(self):
+        for username, password in [("", "x"), ("  ", "x"), (USER, ""), (USER, "x" * 201), ("a\x00b", "x")]:
+            self.log_in(422, username=username, password=password)
+        broken = self.client.post("/login", content=b'{"username": "a", "password": "\\ud800"}', headers={"Content-Type": "application/json"})
+        self.assertEqual(broken.status_code, 422)
+        self.assertNotIn("x" * 201, self.log_in(422, password="x" * 201).text)
 
 
 if __name__ == "__main__":

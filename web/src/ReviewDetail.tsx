@@ -15,7 +15,6 @@ const LABEL: Record<Field, string> = {
 const YN: Record<string, string> = { Y: '예', N: '아니요' }
 const show = (v: string | null | undefined) => (v ? (YN[v] ?? v) : '해당 없음')
 const when = (iso: string) => new Date(iso).toLocaleString('ko-KR', { dateStyle: 'medium', timeStyle: 'short' })
-const NAME_KEY = 'reviewer'
 
 interface Props {
   id: number
@@ -29,7 +28,6 @@ export function ReviewDetail({ id, options, onApproved, onChanged, onLateFailure
   const { data, error, reload } = useFetch<Detail>(`/reviews/${id}`)
   const [draft, setDraft] = useState<Partial<Values>>({})
   const [reason, setReason] = useState('')
-  const [name, setName] = useState(() => localStorage.getItem(NAME_KEY) ?? '')
   const [busy, setBusy] = useState(false)
   const [failed, setFailed] = useState('')
   const open = useRef(false)
@@ -49,7 +47,7 @@ export function ReviewDetail({ id, options, onApproved, onChanged, onLateFailure
   const editing = changed.length > 0
   const missing = value.category === '' || value.main === ''
   const aiValue: Partial<Values> = { ...ai.classification, ...(ai.action && { action: ai.action.action, gave_up: ai.action.gave_up }) }
-  const ready = name.trim() !== '' && (!editing || (!missing && reason.trim() !== ''))
+  const ready = !editing || (!missing && reason.trim() !== '')
 
   const refresh = () => {
     setFailed('')
@@ -72,9 +70,8 @@ export function ReviewDetail({ id, options, onApproved, onChanged, onLateFailure
   }
   const submit = (e: FormEvent) => {
     e.preventDefault()
-    localStorage.setItem(NAME_KEY, name.trim())
-    if (!editing) return run(send('POST', `/reviews/${id}/approval`, { source: name }), onApproved)
-    return run(send('POST', `/reviews/${id}/corrections`, { changes: changed, reason, source: name }), () => {
+    if (!editing) return run(send('POST', `/reviews/${id}/approval`), onApproved)
+    return run(send('POST', `/reviews/${id}/corrections`, { changes: changed, reason }), () => {
       setDraft({})
       setReason('')
       refresh()
@@ -169,16 +166,6 @@ export function ReviewDetail({ id, options, onApproved, onChanged, onLateFailure
 
         {(editing || current.status === '미검토') && (
           <div className="flex flex-wrap items-end gap-3">
-            <label className="grid gap-1 text-sm text-muted">
-              검토한 사람 (필수)
-              <input
-                className="control text-base text-ink"
-                maxLength={50}
-                value={name}
-                disabled={busy}
-                onChange={(e) => setName(e.target.value)}
-              />
-            </label>
             <button className="primary" disabled={busy || !ready}>
               {editing ? `${changed.length}개 항목 수정 저장` : 'AI 결과가 맞아요'}
             </button>

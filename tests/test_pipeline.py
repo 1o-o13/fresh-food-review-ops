@@ -101,10 +101,14 @@ class AutoRun(unittest.TestCase):
         self.assertTrue((self.dir / "weekly" / "새묶음.csv").exists())
         self.assertEqual(self.accept("id,rating,review\nT001,5,좋아요\n"), 1)   # 같은 이름
 
+    def test_uppercase_extension(self):
+        self.assertEqual(self.accept("id,rating,review\nT001,5,좋아요\n", "둘째.CSV"), 0)
+        self.assertEqual([p.name for p in (self.dir / "weekly").iterdir()], ["둘째.csv"])
+
     def test_reject(self):
         head = "id,rating,review\n"
         for i, (text, enc) in enumerate([("", "utf-8"), (head, "utf-8"), ("id,rating\nT001,5\n", "utf-8"),
-                                         (head + "T001,6,좋아요\n", "utf-8"), (head + "T001,5, \n", "utf-8"),
+                                         (head + "T001,6,좋아요\n", "utf-8"), (head + "T001,5, \n", "utf-8"), (head + "T001,5,가\0나\n", "utf-8"),
                                          (head + "1,5,좋아요\n", "utf-8"), (head + "T001,5,가\nT001,5,나\n", "utf-8"),
                                          (head + "T001,5,좋아요\n", "cp949")]):
             with self.subTest(text=text, enc=enc):

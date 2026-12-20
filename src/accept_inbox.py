@@ -32,14 +32,15 @@ def find_problem(path: Path) -> str | None:
     for bad, msg in [(~df["id"].str.fullmatch(r"[A-Z]\d{3,}", na=False), "id는 W001처럼 영문 대문자 하나와 숫자 3자리 이상이어야 해요"),
                      (df["id"].duplicated(), "id가 겹쳐요"),
                      (~df["rating"].isin(list("12345")), "rating은 1~5 정수여야 해요"),
-                     (df["review"].fillna("").str.strip() == "", "review가 비어 있어요")]:
+                     (df["review"].fillna("").str.strip() == "", "review가 비어 있어요"),
+                     (df["review"].str.contains("\0", regex=False, na=False), "review에 DB에 저장할 수 없는 문자(NUL)가 있어요")]:
         if bad.any():
             return f"{msg} ({', '.join(str(i + 2) for i in df.index[bad][:5])}번째 줄)"
     return None
 
 
 def main() -> int:
-    files = sorted(INBOX.glob("*.csv"), key=lambda p: (p.stat().st_mtime, p.name))
+    files = sorted((p for p in INBOX.iterdir() if p.suffix.lower() == ".csv"), key=lambda p: (p.stat().st_mtime, p.name))
     if not files:
         print("새 파일이 없어요")
         return 99
@@ -51,7 +52,7 @@ def main() -> int:
         shutil.move(path, rejected / path.name)
         print(f"{path.name}: {problem}")
         return 1
-    shutil.move(path, WEEKLY / path.name)
+    shutil.move(path, WEEKLY / f"{path.stem}.csv")
     print(path.stem)
     return 0
 

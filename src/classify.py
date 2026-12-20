@@ -238,6 +238,8 @@ def main() -> None:
                         help="정답 없는 리뷰 CSV(id, rating, review 열)를 분류할 때. 주면 --gold 대신 사용 (예: 5주차 주간 리뷰)")
     parser.add_argument("--limit", type=int, default=None, help="앞에서 N개만 시험 실행")
     parser.add_argument("--workers", type=int, default=None, help="동시 실행 수 (claude 기본 4, ollama 1)")
+    parser.add_argument("--resume", action="store_true",
+                        help="자동 실행용: 이미 분류한 리뷰는 건너뛰고, 잇달아 실패하면 멈추고, 실패가 남으면 오류로 끝냄")
     args = parser.parse_args()
 
     if args.input:
@@ -252,14 +254,22 @@ def main() -> None:
     run = maker(args.model, prompt, schema)
     workers = args.workers or (4 if args.backend == "claude" else 1)
 
+    failed_in_a_row = 0
+
     def task(r):
+        nonlocal failed_in_a_row
         err = ""
+        if args.resume and failed_in_a_row >= 5:   # 한도·로그인 문제면 남은 리뷰도 실패하므로 더 부르지 않는다
+            return {"id": r.id, "is_food": None, "main": None, "sub": None, "reason": "실패: 잇단 실패로 중단"}
         for attempt in range(3):   # 일시 오류는 2번까지 다시 시도
             try:
-                return {"id": r.id, **fix_output(run(r.review, int(r.rating)), args.prompt)}
+                out = {"id": r.id, **fix_output(run(r.review, int(r.rating)), args.prompt)}
+                failed_in_a_row = 0
+                return out
             except Exception as e:  # noqa: BLE001 - 어떤 오류든 기록하고 다음 리뷰로 진행
                 err = str(e)
                 time.sleep(3 * (attempt + 1))
+        failed_in_a_row += 1
         print(f"[{r.id}] 실패: {err}")
         return {"id": r.id, "is_food": None, "main": None, "sub": None, "reason": f"실패: {err[:100]}"}
 
@@ -268,6 +278,11 @@ def main() -> None:
     out_path = OUT_DIR / f"pred_{name}.csv"
     t0 = time.time()
     rows = []
+    if args.resume and out_path.exists():
+        done = pd.read_csv(out_path)
+        rows = done[done["is_food"].notna()].to_dict("records")
+        df = df[~df["id"].isin([x["id"] for x in rows])]
+        print(f"이미 분류한 {len(rows)}건은 건너뜀", flush=True)
     with ThreadPoolExecutor(max_workers=workers) as pool:
         for i, row in enumerate(pool.map(task, df.itertuples()), start=1):
             rows.append(row)
@@ -278,6 +293,8 @@ def main() -> None:
     pred = pd.DataFrame(rows)
     pred.to_csv(out_path, index=False, encoding="utf-8-sig")
     print(f"저장: {out_path}  (실패 {pred['is_food'].isna().sum()}건, 총 {time.time() - t0:.0f}초)")
+    if args.resume and pred["is_food"].isna().any():
+        raise SystemExit("분류하지 못한 리뷰가 있어요. 위 오류를 확인한 뒤 같은 명령을 다시 실행하면 이어서 합니다.")
     if "auto_fixed" in pred:
         print(f"코드로 바로잡은 출력: {(pred['auto_fixed'].fillna('') != '').sum()}건")
     if "input_tokens" in pred:

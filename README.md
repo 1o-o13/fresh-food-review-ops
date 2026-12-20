@@ -161,7 +161,8 @@ project2_이커머스_신선식품리뷰분석/
     ├── make_holdout.py, baseline_ml.py, compare_week4.py   # 4주차
     ├── report.py                                    # 5주차
     ├── recount_week1.py, build_dashboard.py, corrections.py, make_holdout2.py, compare_week6.py   # 6주차
-    └── make_action_test.py, suggest_action.py       # 고객 조치 제안
+    ├── make_action_test.py, suggest_action.py       # 고객 조치 제안
+    └── accept_inbox.py                              # 자동 실행의 파일 접수 (흐름은 pipeline/)
 ```
 
 ## 8. 실행 방법
@@ -206,7 +207,7 @@ python src/build_dashboard.py
 - **기준을 고친 효과는 어떻게 쟀나?** → 기준을 고칠 때 들여다본 시험셋으로 채점하면 점수가 부풀기 때문에, 아직 쓰지 않은 리뷰 60개를 새로 뽑아 모델을 돌리기 전에 정답을 확정하고 비교했습니다(91.8% → 95.9%). 2개 차이라 우연일 수 있다는 점과 부작용 1건도 함께 공개했습니다.
 - **LLM이 쓴 개선 제안을 믿어도 되나?** → 인용 30개를 원문과 대조해 3개 문제를 찾았습니다. 그래서 제안에는 근거 리뷰 ID를 꼭 달고 "담당 부서 검토 필요"로 표시했습니다.
 
-## 11. 운영 도구: DB·API, 검토 화면, 질문 에이전트
+## 11. 운영 도구: DB·API, 검토 화면, 질문 에이전트, 자동 실행
 리뷰·AI 분류·조치 제안을 PostgreSQL에 넣고 FastAPI로 조회·집계·수정합니다. 설계 원칙은 파일로 쓸 때와 같습니다: **AI 원래 결과는 고치지 않고, 사람이 고친 값은 따로 쌓아 읽을 때 덧씌웁니다.**
 
 ```powershell
@@ -252,6 +253,26 @@ cd web; npm install; npm run build; cd ..
 | "없음" 답의 형식 정리 | 18/18 | 16/16 (한 번 본 질문이라 참고용) |
 
 정답은 답을 만들기 전에 정했지만, 채점하면서 정답에서 빠진 리뷰 8건을 원문을 다시 읽고 추가했습니다. 같은 코드라도 돌릴 때마다 조금 달라져, 마지막 확인 때 새 질문은 15/16과 16/16이 한 번씩 나왔습니다.
+
+**자동 실행 (Airflow, [`pipeline/dags/review_pipeline.py`](pipeline/dags/review_pipeline.py))**
+
+`data/inbox`에 리뷰 CSV(`id`, `rating`, `review` 열)를 넣으면 10분 안에 아래 순서로 처리하고, 끝나면 검토 화면에 새 묶음으로 나타납니다.
+
+| 단계 | 하는 일 | 멈추는 경우 |
+|---|---|---|
+| `accept` | 파일을 확인하고 `data/weekly`로 옮김 | 열이 없거나 값이 잘못되면 `data/inbox/rejected`로 옮기고 이유를 적음 |
+| `classify` | 기준 v3로 AI 분류 | 리뷰 5건이 잇달아 실패하면(한도 초과, 로그인 만료 등) 더 부르지 않음 |
+| `suggest_action` | 불만 리뷰의 조치 제안 | 다시 시도해도 실패하는 리뷰가 있을 때 |
+| `load_db` | DB에 저장 (전부 들어가거나 하나도 안 들어감) | 파일끼리 리뷰가 맞지 않을 때. DB 연결 문제는 3번 재시도 |
+
+```powershell
+claude setup-token            # 나온 값을 .env에 넣기 (.env.example 참고)
+docker compose --profile airflow up -d --wait --build
+```
+
+- 진행 상황은 http://127.0.0.1:8080 에서 봅니다. 멈춘 단계를 Clear하면 이미 분류한 리뷰는 다시 부르지 않고 이어서 합니다.
+- 사람이 확인하는 일은 자동으로 넘기지 않습니다. 자동으로 저장된 결과는 모두 "미검토" 상태입니다.
+- 주간 리포트와 검증은 이 흐름에 들어 있지 않고 따로 실행합니다.
 
 - 테이블 구조: [`src/schema.sql`](src/schema.sql)
 - 시험: `.venv\Scripts\python -m unittest discover tests` (DB가 꺼져 있으면 API 시험은 건너뜀), 화면은 `web`에서 `npm test`

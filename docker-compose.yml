@@ -13,5 +13,41 @@ services:
       test: ["CMD-SHELL", "pg_isready -U reviews"]
       interval: 2s
       retries: 30
+
+  # 자동 실행: docker compose --profile airflow up -d --wait --build
+  airflow:
+    profiles: [airflow]
+    build: {context: ., dockerfile: pipeline/Dockerfile}
+    command: standalone
+    env_file: [{path: .env, required: false}]   # CLAUDE_CODE_OAUTH_TOKEN
+    environment:
+      DATABASE_URL: postgresql://reviews:reviews-local@db:5432/reviews
+      PYTHONUTF8: "1"
+      AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://airflow:airflow-local@airflow-db/airflow
+      AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+      AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION: "false"
+      AIRFLOW__CORE__SIMPLE_AUTH_MANAGER_ALL_ADMINS: "true"   # 내 PC에서만 열리므로 로그인 없이 씀
+      AIRFLOW__CORE__DEFAULT_TIMEZONE: Asia/Seoul
+    ports: ["127.0.0.1:8080:8080"]
+    volumes: [".:/opt/project", "./pipeline/dags:/opt/airflow/dags:ro"]
+    depends_on:
+      db: {condition: service_healthy}
+      airflow-db: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/api/v2/monitor/health"]
+      interval: 5s
+      retries: 40
+  airflow-db:
+    profiles: [airflow]
+    image: postgres:16
+    environment:
+      POSTGRES_USER: airflow
+      POSTGRES_PASSWORD: airflow-local
+    volumes: ["airflow-db:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U airflow"]
+      interval: 2s
+      retries: 30
 volumes:
   db:
+  airflow-db:

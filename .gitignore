@@ -5,3 +5,6 @@ floorplan/
 .venv/
 node_modules/
 web/dist/
+.env
+data/inbox/*
+!data/inbox/.gitkeep

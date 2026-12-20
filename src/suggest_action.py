@@ -79,9 +79,9 @@ def run_all(df: pd.DataFrame, path: Path) -> pd.DataFrame:
         with ThreadPoolExecutor(max_workers=4) as pool:
             rows += pool.map(task, items[i:i + 10])
         pd.DataFrame(rows).to_csv(part, index=False, encoding="utf-8-sig")
-    out = pd.DataFrame(rows).sort_values("id")
+    out = pd.DataFrame(rows, columns=["id", "reason", "action", "gave_up"]).sort_values("id")   # 불만이 없는 묶음이면 빈 표
     out.to_csv(path, index=False, encoding="utf-8-sig")
-    part.unlink()
+    part.unlink(missing_ok=True)
     return out
 
 

@@ -9,6 +9,7 @@ from unittest import mock
 import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+import accept_inbox  # noqa: E402
 import classify  # noqa: E402
 import corrections  # noqa: E402
 import report  # noqa: E402
@@ -73,6 +74,74 @@ class NewBatch(unittest.TestCase):
         self.assertEqual(self.run_load(corr=c)["main"].tolist(), ["포장"])
         with self.assertRaises(AssertionError):
             self.run_load(corr={**c, "before": "맛"})
+
+
+class AutoRun(unittest.TestCase):
+    """Airflow가 사람 없이 돌릴 때"""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.dir = Path(tmp.name)
+        for d in ("inbox", "weekly", "pred"):
+            (self.dir / d).mkdir()
+        for target, name, d in [(accept_inbox, "INBOX", "inbox"), (accept_inbox, "WEEKLY", "weekly"),
+                                (accept_inbox, "PRED_DIR", "pred"), (classify, "OUT_DIR", "pred")]:
+            patch = mock.patch.object(target, name, self.dir / d)
+            patch.start()
+            self.addCleanup(patch.stop)
+
+    def accept(self, text, name="새묶음.csv", encoding="utf-8"):
+        (self.dir / "inbox" / name).write_text(text, encoding=encoding)
+        return accept_inbox.main()
+
+    def test_accept(self):
+        self.assertEqual(accept_inbox.main(), 99)   # 새 파일 없음
+        self.assertEqual(self.accept("id,rating,review\nT001,5,좋아요\n"), 0)
+        self.assertTrue((self.dir / "weekly" / "새묶음.csv").exists())
+        self.assertEqual(self.accept("id,rating,review\nT001,5,좋아요\n"), 1)   # 같은 이름
+
+    def test_reject(self):
+        head = "id,rating,review\n"
+        for i, (text, enc) in enumerate([("", "utf-8"), (head, "utf-8"), ("id,rating\nT001,5\n", "utf-8"),
+                                         (head + "T001,6,좋아요\n", "utf-8"), (head + "T001,5, \n", "utf-8"),
+                                         (head + "1,5,좋아요\n", "utf-8"), (head + "T001,5,가\nT001,5,나\n", "utf-8"),
+                                         (head + "T001,5,좋아요\n", "cp949")]):
+            with self.subTest(text=text, enc=enc):
+                self.assertEqual(self.accept(text, f"b{i}.csv", enc), 1)
+                self.assertTrue((self.dir / "inbox" / "rejected" / f"b{i}.csv.txt").read_text(encoding="utf-8"))
+        self.assertEqual(self.accept(head + "T001,5,좋아요\n", "a;b.csv"), 1)
+        self.assertEqual(list((self.dir / "weekly").iterdir()), [])
+
+    def run_classify(self, broken):
+        called = []
+
+        def run(review, rating):
+            called.append(review)
+            if review in broken:
+                raise RuntimeError("한도 초과")
+            return {"is_food": "Y", "category": "채소", "has_complaint": "N", "main": "불만없음", "sub": "없음", "reason": "r"}
+
+        path = self.dir / "weekly" / "b.csv"
+        pd.DataFrame([{"id": f"T{i:03}", "rating": 5, "review": f"리뷰{i}"} for i in range(30)]).to_csv(path, index=False)
+        argv = ["classify.py", "--backend", "claude", "--model", "sonnet", "--prompt", "v3", "--resume", "--workers", "1", "--input", str(path)]
+        with mock.patch.object(sys, "argv", argv), mock.patch.object(classify.time, "sleep"), \
+                mock.patch.object(classify, "make_claude_runner", lambda *_: run):
+            try:
+                classify.main()
+                return called, True
+            except SystemExit:
+                return called, False
+
+    def test_resume_stops_then_continues(self):
+        called, ok = self.run_classify({f"리뷰{i}" for i in range(10, 30)})
+        self.assertFalse(ok)
+        self.assertEqual(len(called), 10 + 5 * 3)   # 10건 성공, 5건이 3번씩 실패한 뒤 멈춤
+        called, ok = self.run_classify(set())
+        self.assertTrue(ok)
+        self.assertEqual(len(called), 20)           # 성공한 10건은 다시 부르지 않음
+        saved = pd.read_csv(self.dir / "pred" / "pred_claude_sonnet_v3_b.csv")
+        self.assertEqual((saved["id"].nunique(), len(saved), saved["is_food"].notna().all()), (30, 30, True))
 
 
 class PublishedScores(unittest.TestCase):

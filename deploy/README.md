@@ -13,7 +13,8 @@
 ## 1. 직접 준비할 것
 1. **Claude API 키:** [Claude Console](https://platform.claude.com)에서 크레딧을 충전하고 키를 만듭니다. **월 사용 한도도 함께 정합니다.** 하루 질문 수 제한과 별개로 비용을 막아 주는 마지막 장치입니다.
 2. **Lightsail 서버:** 서울 리전, Linux, OS만(Ubuntu 24.04), 2GB 상품. 고정 IP를 붙이고, 네트워크에서 80번과 443번을 엽니다. 22번(SSH)은 내 IP만 허용하는 편이 안전합니다.
-3. **주소:** HTTPS에는 도메인이 필요합니다. 도메인의 A 레코드를 고정 IP로 연결합니다.
+3. **주소:** HTTPS에는 도메인이 필요합니다. 무료로 시작하려면 [DuckDNS](https://www.duckdns.org)에 로그인해 이름을 정하고, 그 이름의 IP를 서버의 고정 IP로 바꿉니다(예: `이름.duckdns.org`).
+   - 산 도메인으로 바꿀 때는 그 도메인의 A 레코드를 고정 IP로 연결하고, 서버 `.env`의 `SITE_ADDRESS`를 고친 뒤 `docker compose up -d`를 다시 실행합니다.
 4. **SSH 설정:** Lightsail에서 받은 키 파일을 `C:\Users\내이름\.ssh`에 두고, 같은 폴더의 `config` 파일에 적습니다.
    ```
    Host fresh-review

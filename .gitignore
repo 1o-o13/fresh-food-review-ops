@@ -8,3 +8,5 @@ web/dist/
 .env
 data/inbox/*
 !data/inbox/.gitkeep
+/app.tar
+*.dump

@@ -70,6 +70,13 @@ CREATE TABLE IF NOT EXISTS login_failures (
     failed_at timestamptz NOT NULL DEFAULT now()
 );
 
+-- 질문은 할 때마다 Claude 비용이 들어 하루 수를 제한한다. 답을 만들다 실패한 질문도 센다.
+CREATE TABLE IF NOT EXISTS questions (
+    id       integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    username text NOT NULL,
+    asked_at timestamptz NOT NULL DEFAULT now()
+);
+
 -- 수정이 반영된 지금 값. 같은 칸을 여러 번 고쳤으면 마지막 값이 남는다.
 CREATE OR REPLACE VIEW review_current AS
 SELECT v.*,

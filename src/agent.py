@@ -1,6 +1,6 @@
 """리뷰를 근거로 질문에 답하는 에이전트.
 
-Claude(구독, `claude -p`)가 review_tools.py의 검색·집계 도구를 스스로 골라 쓰고 답을 쓴다.
+Claude(`claude -p`. 내 PC에서는 구독 로그인, 서버에서는 ANTHROPIC_API_KEY)가 review_tools.py의 검색·집계 도구를 스스로 골라 쓰고 답을 쓴다.
 답을 돌려주기 전에 코드가 두 가지를 확인한다: 인용한 리뷰를 실제로 조회했는지, 답에 쓴 숫자가 조회 결과에 있는지.
 
 실행: python src/agent.py --batch week_batch_300 "배송 불만이 가장 많은 카테고리는?"
@@ -88,7 +88,7 @@ def build_answer(question: str, events: list[dict]) -> dict:
     final = next((e for e in events if e["type"] == "result"), {})
     if final.get("is_error") or not final.get("structured_output"):
         logging.getLogger("uvicorn.error").error("에이전트 실패: %s", json.dumps({k: final.get(k) for k in ("subtype", "result", "errors")}, ensure_ascii=False)[:500])
-        raise AgentError("Claude가 답을 만들지 못했어요. 다시 시도해 주세요. 계속 안 되면 터미널에서 claude 로그인 상태를 확인해 주세요.")
+        raise AgentError("Claude가 답을 만들지 못했어요. 다시 시도해 주세요. 계속 안 되면 관리자가 Claude 로그인이나 API 키를 확인해야 해요.")
     steps, results = {}, {}
     for e in events:
         blocks = e["message"]["content"] if e["type"] in ("assistant", "user") else []

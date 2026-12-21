@@ -4,6 +4,8 @@
 로그인해야 쓸 수 있다. 계정은 python src/accounts.py set 아이디 로 만든다.
 새 API는 app이 아니라 api에 붙인다. api에 붙은 주소는 모두 로그인을 확인한다.
 """
+import os
+import threading
 from pathlib import Path
 from typing import Annotated, Literal
 
@@ -30,6 +32,8 @@ STATUSES = ["미검토", "승인", "수정"]
 WEB = Path(__file__).resolve().parents[1] / "web" / "dist"   # web에서 npm run build로 만든 화면
 
 COOKIE = "session"
+QUESTIONS_PER_DAY = int(os.environ.get("QUESTIONS_PER_DAY", "30"))   # 모든 계정을 합친 수
+asking = threading.BoundedSemaphore(2)   # 질문 하나마다 claude 프로세스가 떠서, 작은 서버의 메모리가 모자라지 않게 한다
 
 app = FastAPI(title="신선식품 리뷰 API")
 
@@ -251,15 +255,29 @@ class Question(BaseModel):
     question: Annotated[str, StringConstraints(strip_whitespace=True, min_length=2, max_length=300)]
 
 
+def count_question(db: psycopg.Connection, username: str) -> None:
+    db.execute("SELECT pg_advisory_xact_lock(hashtext('questions'))")   # 동시에 물어도 수를 정확히 센다
+    today = db.execute("SELECT count(*) FROM questions WHERE asked_at >= "
+                       "date_trunc('day', now(), 'Asia/Seoul')").fetchone()[0]
+    if today >= QUESTIONS_PER_DAY:
+        raise HTTPException(429, f"오늘 받을 수 있는 질문 {QUESTIONS_PER_DAY}개를 모두 썼어요. 내일 다시 물어봐 주세요")
+    db.execute("INSERT INTO questions (username) VALUES (%s)", (username,))
+
+
 @api.post("/ask")
-def ask(body: Question):
+def ask(body: Question, user: User):
     """에이전트가 리뷰를 조회해 답한다. cited는 근거로 든 리뷰의 원문이다."""
-    with psycopg.connect(DATABASE_URL) as db:   # 답을 기다리는 동안 DB 연결을 잡아 두지 않는다
-        check_batch(db, body.batch)
+    if not asking.acquire(blocking=False):
+        raise HTTPException(503, "다른 질문에 답하고 있어요. 잠시 뒤에 다시 물어봐 주세요")
     try:
+        with psycopg.connect(DATABASE_URL) as db:   # 답을 기다리는 동안 DB 연결을 잡아 두지 않는다
+            check_batch(db, body.batch)
+            count_question(db, user)
         answer = agent.ask(body.question, body.batch, DATABASE_URL)
     except agent.AgentError as e:
         raise HTTPException(503, str(e))
+    finally:
+        asking.release()
     codes = [c for p in answer["points"] for c in p["reviews"]]
     with psycopg.connect(DATABASE_URL, row_factory=dict_row) as db:
         cited = db.execute(f"SELECT {CURRENT} FROM review_current WHERE batch = %s AND code = ANY(%s)", (body.batch, codes)).fetchall()

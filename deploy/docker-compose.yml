@@ -1,0 +1,48 @@
+# 서버용. 외부에는 Caddy(80, 443)만 열린다. 비밀 값은 같은 폴더의 .env에 둔다 (.env.example 참고).
+name: fresh-review-server   # 내 PC의 개발용(fresh-review)과 겹치지 않게
+x-common: &common
+  restart: unless-stopped
+  logging: {driver: local}   # 로그가 디스크를 채우지 않게 오래된 것부터 지운다
+services:
+  db:
+    <<: *common
+    image: postgres:16
+    mem_limit: 384m
+    environment:
+      POSTGRES_USER: reviews
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?.env에 POSTGRES_PASSWORD를 넣어 주세요}
+      POSTGRES_DB: reviews
+    volumes: ["db:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U reviews"]
+      interval: 2s
+      retries: 30
+  web:
+    <<: *common
+    build: {context: .., dockerfile: deploy/Dockerfile}
+    init: true   # 시간이 넘어 멈춘 claude의 하위 프로세스를 정리한다
+    mem_limit: 1200m
+    environment:
+      DATABASE_URL: postgresql://reviews:${POSTGRES_PASSWORD}@db:5432/reviews
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:?.env에 ANTHROPIC_API_KEY를 넣어 주세요}
+      QUESTIONS_PER_DAY: ${QUESTIONS_PER_DAY:-30}
+      FORWARDED_ALLOW_IPS: "*"   # Caddy를 거쳐서만 들어온다. HTTPS로 접속한 것을 알아야 로그인 쿠키에 Secure가 붙는다
+    volumes: ["../data:/app/data:ro"]
+    depends_on:
+      db: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/me"]
+      interval: 10s
+      retries: 6
+  caddy:
+    <<: *common
+    image: caddy:2
+    mem_limit: 128m
+    command: caddy reverse-proxy --from ${SITE_ADDRESS:?.env에 SITE_ADDRESS를 넣어 주세요} --to web:8000   # HTTPS 인증서를 스스로 받고 갱신한다
+    ports: ["80:80", "443:443"]
+    volumes: ["caddy:/data"]
+    depends_on:
+      web: {condition: service_healthy}
+volumes:
+  db:
+  caddy:

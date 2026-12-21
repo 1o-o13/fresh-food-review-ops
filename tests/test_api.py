@@ -218,6 +218,29 @@ class Api(unittest.TestCase):
         with mock.patch.object(api.agent, "ask", side_effect=api.agent.AgentError("다시 시도")):
             self.assertEqual(self.ask(503)["detail"], "다시 시도")
 
+    def test_daily_question_limit(self):
+        failed = mock.patch.object(api.agent, "ask", side_effect=api.agent.AgentError("실패"))
+        with mock.patch.object(api, "QUESTIONS_PER_DAY", 2), failed as called:
+            self.ask(404, batch="없는 묶음")   # Claude를 부르지 않은 질문은 세지 않는다
+            self.ask(503)
+            self.ask(503)
+            self.assertIn("내일", self.ask(429)["detail"])
+            self.assertEqual(called.call_count, 2)
+            with psycopg.connect(TEST_URL) as db:
+                db.execute("UPDATE questions SET asked_at = date_trunc('day', now(), 'Asia/Seoul') - interval '1 second'")
+            self.ask(503)   # 어제 한 질문은 세지 않는다
+
+    def test_too_many_questions_at_once(self):
+        with mock.patch.object(api.agent, "ask") as called:
+            with api.asking, api.asking:
+                self.assertIn("잠시 뒤", self.ask(503)["detail"])
+            called.assert_not_called()
+
+    def test_secure_cookie_behind_https(self):
+        with TestClient(api.app, base_url="https://testserver") as https:
+            r = https.post("/login", json={"username": USER, "password": PASSWORD})
+        self.assertIn("Secure", r.headers["set-cookie"])
+
     def test_agent_tools_match_stats(self):
         with mock.patch.object(review_tools, "DATABASE_URL", TEST_URL), mock.patch.object(review_tools, "batch", BATCH):
             s = self.get("/stats")

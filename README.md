@@ -163,7 +163,8 @@ project2_이커머스_신선식품리뷰분석/
     ├── recount_week1.py, build_dashboard.py, corrections.py, make_holdout2.py, compare_week6.py   # 6주차
     ├── make_action_test.py, suggest_action.py       # 고객 조치 제안
     ├── accept_inbox.py                              # 자동 실행의 파일 접수 (흐름은 pipeline/)
-    └── accounts.py                                  # 로그인 계정
+    ├── accounts.py                                  # 로그인 계정
+    └── send_batch.py                                # 분류한 묶음을 서버로 보내기 (서버 설정은 deploy/)
 ```
 
 ## 8. 실행 방법
@@ -253,6 +254,7 @@ cd web; npm install; npm run build; cd ..
 - Claude가 질문을 보고 어떤 도구를 몇 번 쓸지 스스로 정합니다. 도구는 리뷰 찾기, 건수 세기, 카테고리별 불만 비율 3개이고, MCP 서버([`src/review_tools.py`](src/review_tools.py))로 연결합니다. DB는 읽기 전용이고 고른 리뷰 묶음만 볼 수 있습니다.
 - 답을 보여 주기 전에 코드가 확인합니다. 조회하지 않은 리뷰를 인용하면 빼고, 조회 결과에 없는 숫자가 있으면 경고합니다. 숫자가 조회 결과에 있더라도 쓰임이 맞는지까지는 확인하지 못합니다.
 - 날짜나 상품명처럼 데이터에 없는 것을 물으면 답할 수 없다고 말합니다.
+- 비용이 불어나지 않게 모든 계정을 합쳐 하루 30개까지 받습니다(`QUESTIONS_PER_DAY`로 바꿈). 동시에는 2개까지 답합니다.
 - 처음에는 낱말 검색만 했더니 "벌레"를 물었을 때 "초파리"라고 쓴 리뷰를 놓쳤습니다. 한 묶음의 불만이 159건뿐이라 벡터 검색을 붙이지 않고 전부 읽게 바꿨습니다. 리뷰가 크게 늘면 벡터 검색이 필요합니다.
 - 채점: `.venv\Scripts\python src\evaluate_agent.py questions` (개선에 쓴 질문 18개), `holdout` (새 질문 16개)
 
@@ -284,9 +286,14 @@ docker compose --profile airflow up -d --wait --build
 - 사람이 확인하는 일은 자동으로 넘기지 않습니다. 자동으로 저장된 결과는 모두 "미검토" 상태입니다.
 - 주간 리포트와 검증은 이 흐름에 들어 있지 않고 따로 실행합니다.
 
+**서버 배포 ([`deploy/`](deploy/README.md))**
+- 메모리 2GB 서버 한 대에 화면·API, DB, HTTPS 접속(Caddy)을 Docker Compose로 올립니다. 외부에는 80번과 443번만 열립니다.
+- 분류와 Airflow는 내 PC에서 돌리고, 끝난 묶음만 [`src/send_batch.py`](src/send_batch.py)로 서버에 보냅니다. Airflow가 메모리를 약 2GB 써서 함께 올리면 서버비가 월 $12에서 $44로 늘기 때문입니다.
+- 에이전트는 내 PC에서는 Claude 구독 로그인으로, 서버에서는 API 키로 같은 코드가 돌아갑니다.
+- 내 PC에서 같은 구성을 띄워 질문 2개를 동시에 했을 때 화면·API 컨테이너의 메모리는 최대 약 520MB였습니다.
+
 - 테이블 구조: [`src/schema.sql`](src/schema.sql)
 - 시험: `.venv\Scripts\python -m unittest discover tests` (DB가 꺼져 있으면 API 시험은 건너뜀), 화면은 `web`에서 `npm test`
-- 한계: 에이전트는 내 PC에 로그인된 Claude Code(`claude` 명령)로 실행됩니다. 서버에 배포하려면 Claude API로 바꿔야 합니다.
-- 한계: 계정마다 권한이 나뉘어 있지 않아 로그인한 사람은 누구나 승인·수정·승인 취소를 할 수 있습니다. 외부에 공개할 때는 비밀번호가 암호화되어 오가도록 HTTPS로 연결해야 합니다.
+- 한계: 계정마다 권한이 나뉘어 있지 않아 로그인한 사람은 누구나 승인·수정·승인 취소를 할 수 있습니다. 
 - 한계: 12시간이 지나 로그인이 풀리면 저장하지 않은 수정 내용은 사라집니다.
 - 한계: 새 화면에서 고친 값은 DB에만 쌓입니다. 기존 주간 리포트와 HTML 대시보드는 CSV를 읽으므로, 고친 뒤에는 새 화면과 숫자가 달라집니다.
